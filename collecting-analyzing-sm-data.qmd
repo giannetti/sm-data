@@ -3,7 +3,6 @@ title: "Collecting and Analyzing Social Media Data"
 author: "Francesca Giannetti"
 format:
   pdf:
-    toc: true
     number-sections: true
     colorlinks: true
   revealjs:
@@ -11,6 +10,9 @@ format:
     incremental: true  
     theme: sky
 editor: visual
+execute:
+  message: false
+  warning: false
 ---
 
 ```{r setup, include=FALSE}
@@ -125,71 +127,71 @@ access_token <- auth_resp$accessJwt
 
 Here are a handful of examples of queries you can perform using various API endpoints.
 
-## Query specific handles
+## Query by keywords
 
-```{r elsayed_resp, eval=FALSE}
+```{r afrolatine_resp, eval=FALSE}
 
-# Search posts by a given author
-elsayed_req <- request("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed") |>
-  req_url_query(
-    actor = "abdulelsayed.bsky.social", # Example handle: Abdul El-Sayed
-    limit = 10
-  )
+afrolatine_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") %>%
+  req_url_query(q = 'afrolatine books',
+                limit = 50) %>%
+  req_auth_bearer_token(access_token) %>% # passes our bearer token
+  req_perform()
 
-elsayed_resp <- elsayed_req |> req_perform() |> resp_body_json() # parse JSON response
+afrolatine_resp <- resp_body_json(afrolatine_req)
 
-# Extract post texts
-sapply(elsayed_resp$feed, function(item) item$post$record$text)
-
+sapply(afrolatine_resp$posts, function(p) p$record$text)
 ```
+
+
 ## Fetch posts from custom feeds
 
-```{r academicsky_posts, eval=FALSE}
+```{r latinsky_posts, eval=FALSE}
 
 # Query a custom feed generator URI
 # Example feed URI format: at://<CREATOR_DID>/app.bsky.feed.generator/<RECORD_KEY>
 # Extract creator handle and record key from the feed's share link
-academicsky_req <- request("https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed") |>
+latinsky_req <- request("https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed") |>
   req_url_query(
-    feed = "at://did:plc:4jb3re5tvklsvhuc3lkerj5q/app.bsky.feed.generator/aaak6p5s2f3cu", # Example AcademicSky feed
+    feed = "at://did:plc:an5cb3ab3cjswxhb3czqqjov/app.bsky.feed.generator/latinsky", # Example Latinsky feed
     limit = 20
   )
 
-academicsky_resp <- academicsky_req |> req_perform() |> resp_body_json()
+latinsky_resp <- latinsky_req |> req_perform() |> resp_body_json()
 
 # Extract and view post texts
-academicsky_posts <- academicsky_resp$feed
-sapply(academicsky_posts, function(item) item$post$record$text)
+latinsky_posts <- latinsky_resp$feed
+sapply(latinsky_posts, function(item) item$post$record$text)
 
 ```
+
 ## Fetch user lists or starter packs {.scrollable}
 
 We can get these by using the `app.bsky.graph.getList` and `app.bsky.graph.getStarterPack` endpoints.
 
-```{r dhmakes_handles}
+```{r blkfem_handles}
 # Fetch members of a curated list
-# For example, the dhmakes list published at https://bsky.app/starter-pack/literaturegeek.bsky.social/3kxucwdkvd222
+# For example, the Black Feminist Scholars list published at https://bsky.app/starter-pack/geniecemonde.bsky.social/3lap2m7atxq2n
 
 # First: resolve creator handle DID
 resolve_req <- request("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle") |>
-  req_url_query(handle = "literaturegeek.bsky.social")
+  req_url_query(handle = "geniecemonde.bsky.social")
 
 creator_did <- (resolve_req |> req_perform() |> resp_body_json())$did
 
 # Second: construct starter pack AT-URI
 # Format: at://<DID>/app.bsky.graph.starterpack/<RKEY>
-starter_pack_rkey <- "3kxucwdkvd222"
+starter_pack_rkey <- "3lap2m7atxq2n"
 starter_pack_uri  <- paste0("at://", creator_did, "/app.bsky.graph.starterpack/", starter_pack_rkey)
 
 # Third: Fetch starter pack metadata
-dhmakes_req <- request("https://public.api.bsky.app/xrpc/app.bsky.graph.getStarterPack") |>
+blkfem_req <- request("https://public.api.bsky.app/xrpc/app.bsky.graph.getStarterPack") |>
   req_url_query(
     starterPack = starter_pack_uri
   )
-dhmakes_resp <- dhmakes_req |> req_perform() |> resp_body_json()
+blkfem_resp <- blkfem_req |> req_perform() |> resp_body_json()
 
 # Fourth: Extract the list URI backing the starter pack
-list_uri <- dhmakes_resp$starterPack$list$uri
+list_uri <- blkfem_resp$starterPack$list$uri
 
 # Fifth: Fetch member profiles from the backing list
 list_req <- request("https://public.api.bsky.app/xrpc/app.bsky.graph.getList") |>
@@ -201,27 +203,13 @@ list_req <- request("https://public.api.bsky.app/xrpc/app.bsky.graph.getList") |
 list_resp <- list_req |> req_perform() |> resp_body_json()
 
 # Sixth: Extract member handles into a vector
-dhmakes_handles <- purrr::map_chr(list_resp$items, ~ .x$subject$handle)
+blkfem_handles <- purrr::map_chr(list_resp$items, ~ .x$subject$handle)
 
 # Seventh: View list of handles
-head(dhmakes_handles)
+head(blkfem_handles)
 
 ```
 
-## Query by keywords
-
-```{r letterpress_resp, eval=FALSE}
-
-letterpress_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") %>%
-  req_url_query(q = 'dhmakes letterpress',
-                limit = 50) %>%
-  req_auth_bearer_token(access_token) %>% # passes our bearer token
-  req_perform()
-
-letterpress_resp <- resp_body_json(letterpress_req)
-
-sapply(letterpress_resp$posts, function(p) p$record$text)
-```
 
 ## Activity 1
 
@@ -238,22 +226,22 @@ Here are a handful of ways that you may wish to analyze the posts or handles you
 
 ## Hashtag Analysis
 
-```{r tidy_academic_posts, warning=FALSE}
+```{r tidy_latinx_posts, warning=FALSE}
 
 # install.packages("tidytext")
 library(tidytext)
 
-# construct keyword query (AcademicSky again)
-academicsky_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") |> 
+# construct keyword query (Latinxsky again)
+latinxsky_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") |> 
   req_auth_bearer_token(access_token) |>  # passes our bearer token
-  req_url_query(q = 'academicsky',
+  req_url_query(q = 'latinxsky',
                 limit = 50) |> 
   req_perform()
 
-academicsky_resp <- resp_body_json(academicsky_req)
+latinxsky_resp <- resp_body_json(latinxsky_req)
 
 # reformat our posts as a tidy dataframe
-academic_posts_df <- purrr::map_dfr(academicsky_resp$posts, \(post) {
+latinx_posts_df <- purrr::map_dfr(latinxsky_resp$posts, \(post) {
   tibble(
     uri        = post$uri %||% NA_character_,
     author     = post$author$handle %||% NA_character_,
@@ -268,7 +256,7 @@ academic_posts_df <- purrr::map_dfr(academicsky_resp$posts, \(post) {
 reg_words <- "([^A-Za-z_\\d#@']|'(?![A-Za-z_\\d#@]))" # to tokenize text of posts
 url_pattern <- "https?://\\S+|www\\.\\S+|&[a-z]+;|\\b(RT|MT)\\b|https?$"
 
-tidy_academic_posts <- academic_posts_df |> 
+tidy_latinx_posts <- latinx_posts_df |> 
   mutate(text = str_replace_all(text, url_pattern, "")) |> 
   # Extra step: Clean up extra white space left behind after removals
   mutate(text = str_squish(text)) |> 
@@ -276,31 +264,80 @@ tidy_academic_posts <- academic_posts_df |>
   filter(!word %in% stop_words$word,
          str_detect(word, "[a-z]"))
 
-tidy_academic_posts |> 
+tidy_latinx_posts |> 
   filter(str_detect(word, "^#")) |>  #just capture hashtags, comment out if unwanted
   count(word, sort=TRUE) |> 
-  filter(n > 2) |> 
+  filter(n > 5) |> 
   mutate(word = reorder(word, n)) |> 
   ggplot(aes(x=word, y=n)) +
   geom_col(fill = "steelblue") +
-  labs(x = 'Hashtags', y = "Frequency", sep = "", title="Most common hashtags") +
+  labs(x = 'Hashtags', y = "Frequency", title="Most common hashtags") +
   theme_light() +
   coord_flip()
 ```
+
+## Word correlations
+
+```{r word_pairs, warning=FALSE}
+
+if (!(require(widyr))) {
+  install.packages("widyr")
+}
+if (!(require(igraph))) {
+  install.packages("igraph")
+}
+if (!(require(ggraph))) {
+  install.packages("ggraph")
+}
+if (!(require(httr2))) {
+  install.packages("tidygraph")
+}
+
+library(widyr)
+library(igraph)
+library(ggraph)
+library(tidygraph)
+
+latinx_words <- latinx_posts_df %>% 
+  unnest_tokens(word, text) %>% 
+  anti_join(stop_words, by = "word")
+
+word_pairs <- latinx_words %>% 
+  pairwise_count(word, uri, sort = TRUE, upper = FALSE)
+
+set.seed(1234)
+
+word_pairs %>% 
+  filter(n >= 2) %>% 
+  graph_from_data_frame(directed = FALSE) %>% 
+  as_tbl_graph() %>% 
+  activate(nodes) %>% 
+  mutate(cluster = as.factor(group_louvain(weights = n))) %>% 
+  ggraph(layout = "fr") +
+  geom_edge_link(aes(edge_alpha = n, edge_width = n), edge_colour = "grey70") +
+  scale_edge_alpha_continuous(range = c(0.2, 0.8), guide = "none") +
+  scale_edge_width_continuous(range = c(0.4, 2), guide = "none") +
+  geom_node_point(aes(color = cluster), size = 5) +
+  geom_node_text(aes(label = name), repel = TRUE,
+                 point.padding = unit(0.2, "lines")) +
+  labs(color = "Word Cluster") +
+  theme_void()
+```
+
 
 ## Image URLs {.scrollable}
 
 ```{r posts_with_images}
 
-letterpress_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") |>
+afrocarribfood_req <- request("https://bsky.social/xrpc/app.bsky.feed.searchPosts") |>
   req_auth_bearer_token(access_token) |>
   req_url_query(
-    q = "dhmakes letterpress",
+    q = "afro caribbean food",
     limit = 50
   ) |>
   req_perform()
 
-letterpress_resp <- letterpress_req |> resp_body_json()
+afrocarribfood_resp <- afrocarribfood_req |> resp_body_json()
 
 # helper function to extract image URLs
 get_image_urls <- function(post) {
@@ -321,7 +358,7 @@ get_image_urls <- function(post) {
 }
 
 # Apply this in your dataframe
-clean_posts_with_media <- map(letterpress_resp$posts, \(post) {
+clean_posts_with_media <- map(afrocarribfood_resp$posts, \(post) {
   tibble(
     author     = post$author$handle,
     text       = post$record$text,
@@ -339,7 +376,6 @@ posts_with_images$image_urls[1]
 
 ```
 
-
 ## Time Series Analysis
 
 ```{r posts_df, warning=FALSE}
@@ -347,43 +383,75 @@ posts_with_images$image_urls[1]
 #install.packages("scales")
 library(scales)
 
-# 1. Fetch recent posts from Abdul El-Sayed's author feed
+# Fetch recent posts from Abdul El-Sayed's author feed
 # (app.bsky.feed.getAuthorFeed accepts unauthenticated requests via public.api)
-feed_req <- request("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed") |>
-  req_url_query(
-    actor  = "abdulelsayed.bsky.social",
-    filter = "posts_no_replies", # Focus on primary posts
-    limit  = 50
-  )
 
-feed_resp <- feed_req |> req_perform() |> resp_body_json()
+# Define target UTC time window (inclusive of full end date)
+start_time <- ymd_hms("2026-10-26 00:00:00", tz = "UTC")
+end_time   <- ymd_hms("2026-11-10 23:59:59", tz = "UTC")
 
-# 2. Extract post metrics into a clean dataframe
-posts_df <- map_dfr(feed_resp$feed, function(item) {
+# 1. Paginate backward through Abdul El-Sayed's feed
+cursor <- NULL
+all_items <- list()
+
+repeat {
+  feed_req <- request("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed") |>
+    req_url_query(
+      actor  = "abdulelsayed.bsky.social",
+      filter = "posts_no_replies",
+      limit  = 100, # Max allowed per request
+      cursor = cursor
+    )
+  
+  feed_resp <- feed_req |> req_perform() |> resp_body_json()
+  items <- feed_resp$feed
+  
+  if (length(items) == 0) break
+  
+  all_items <- c(all_items, items)
+  
+  # Check the oldest post in the current batch
+  # (Use post$indexedAt so reposts reflect when they were shared, not originally written)
+  batch_times <- map_chr(items, ~ .x$post$indexedAt %||% .x$post$record$createdAt) |> 
+    ymd_hms(tz = "UTC")
+  
+  # Stop paginating once we've moved past the start of the window
+  if (min(batch_times, na.rm = TRUE) < start_time) break
+  
+  cursor <- feed_resp$cursor
+  if (is.null(cursor)) break
+}
+
+# 2. Extract post metrics and filter to the Oct 26 – Nov 10, 2026 window
+posts_df <- map_dfr(all_items, function(item) {
   post <- item$post
   rec  <- post$record
   
   tibble(
-    created_at = ymd_hms(rec$createdAt),
+    created_at = ymd_hms(rec$createdAt, tz = "UTC"),
+    indexed_at = ymd_hms(post$indexedAt, tz = "UTC"),
     likes      = post$likeCount %||% 0L,
+    reposts    = post$repostCount %||% 0L,
     text       = rec$text %||% ""
   )
-})
+}) |>
+  filter(created_at >= start_time & created_at <= end_time)
 
+# 3. Plot likes over the target window
 ggplot(posts_df, aes(x = created_at, y = likes)) +
-  geom_point(aes(size = reposts), color = "#1185FE", alpha = 0.7, size = 3) +
+  geom_point(aes(size = reposts), color = "#1185FE", alpha = 0.7) +
   geom_smooth(method = "loess", se = FALSE, color = "#2D3748", linetype = "dashed") +
   scale_y_continuous(labels = comma) +
+  scale_x_datetime(date_breaks = "2 days", date_labels = "%b %d") +
   labs(
-    title = "Abdul El-Sayed: Post Likes Over Time",
-    x = "Date Posted",
+    title = "Abdul El-Sayed: Post Likes Over Time (Oct 26 – Nov 10, 2026)",
+    x = "Date Posted (UTC)",
     y = "Likes Received",
     size = "Reposts"
   ) +
   theme_minimal()
 
 ```
-
 
 ## Activity 2
 
@@ -403,14 +471,14 @@ You may (and should) write any new and derived data you want to keep to file. It
 
 # enter the name of the dataframe you wish to save and its file name
 
-write_csv(academic_posts_df, "bluesky_academicsky_posts.csv")
+write_csv(latinx_posts_df, "bluesky_latinxsky_posts.csv")
 ```
 
 ## A note on Gen AI
 
 - I used Gemini to help develop the code examples in this workshop.
-- I did not use AI to generate the text of this workshop. Writing is where I draw the line. At best, I use it as a copyeditor, when I'm done and need a grammar/spelling check.
+- I did not use AI to generate the text of this workshop. Writing is where I draw the line. At most, I use it as fancy spellcheck when I'm done.
 
 ## Thanks
 
-I'm happy to hear from users about how they end up applying what they see in workshops to questions of their own. To that end, feel free to be in touch with questions or feedback. [A survey](https://rutgers.libwizard.com/f/ds-feedback) about this workshop will reach your inbox in an hour. 
+I'm happy to hear from you about how you end up applying what you see to questions of your own. To that end, feel free to be in touch with questions or feedback. I can be reached at fg162 AT rutgers.edu. Thanks!
